@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dr. Muscle Quick Log</title>
+    <style>
+        :root {
+            --primary-color: #007bff;
+            --bg-color: #f8f9fa;
+            --card-bg: #ffffff;
+            --border-color: #dee2e6;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 15px;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        /* --- 計時器區塊 --- */
+        .timer-card {
+            background: #212529;
+            color: white;
+            border-radius: 12px;
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .timer-display {
+            font-size: 3rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums; /* 數字等寬 */
+            margin: 10px 0;
+        }
+        .timer-controls button {
+            background: #495057;
+            border: none;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            margin: 0 5px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        .timer-controls button:active { background: #6c757d; }
+        .timer-controls button.reset { color: #ff6b6b; }
+
+        /* --- 紀錄區塊 --- */
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+        }
+
+        h3 { margin-top: 0; font-size: 1rem; color: #666; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* 按鈕網格 */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; margin-bottom: 15px; }
+        .btn-opt {
+            background: white; border: 1px solid var(--border-color);
+            padding: 8px; border-radius: 8px; text-align: center; font-size: 13px; cursor: pointer;
+            user-select: none;
+        }
+        .btn-opt.active { background: var(--primary-color); color: white; border-color: var(--primary-color); font-weight: bold; }
+
+        /* 輸入控制 */
+        .control-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .stepper { display: flex; align-items: center; background: #e9ecef; border-radius: 8px; }
+        .stepper btn { width: 35px; height: 35px; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; cursor: pointer; }
+        .stepper input { width: 50px; border: none; background: transparent; text-align: center; font-weight: bold; font-size: 1.1rem; }
+        
+        input[type="date"] { border: 1px solid #ced4da; padding: 5px; border-radius: 5px; background: #fff; }
+        #input-exercise { border: none; text-align: right; font-weight: bold; font-size: 1.1rem; width: 120px; }
+
+        /* 標籤 */
+        .tags { display: flex; gap: 8px; flex-wrap: wrap; }
+        .tag { padding: 4px 12px; border: 1px solid var(--border-color); border-radius: 15px; font-size: 12px; cursor: pointer; }
+        .tag.active { background: #17a2b8; color: white; border-color: #17a2b8; }
+
+        /* 主按鈕 */
+        .main-btn {
+            width: 100%; background: #28a745; color: white; padding: 15px;
+            border: none; border-radius: 10px; font-size: 18px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 4px 6px rgba(40, 167, 69, 0.2);
+        }
+        .main-btn:disabled { background: #6c757d; }
+
+        /* --- 今日紀錄清單 --- */
+        .log-list { list-style: none; padding: 0; margin: 0; }
+        .log-item { 
+            padding: 10px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; font-size: 0.9rem; 
+        }
+        .log-item:last-child { border-bottom: none; }
+        .log-time { color: #999; font-size: 0.8rem; margin-right: 8px; }
+
+        .copy-btn {
+            width: 100%; background: #6c757d; color: white; padding: 10px;
+            border: none; border-radius: 8px; margin-top: 10px; font-size: 14px; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="timer-card">
+        <div style="font-size: 0.9rem; color: #ccc;">REST TIMER</div>
+        <div class="timer-display" id="timer">00:00</div>
+        <div class="timer-controls">
+            <button onclick="startTimer()">Start</button>
+            <button onclick="stopTimer()">Stop</button>
+            <button class="reset" onclick="resetTimer()">Reset</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>選擇動作</h3>
+        <div class="grid" id="ex-grid"></div>
+        
+        <h3>快速重量</h3>
+        <div class="grid" id="wt-grid"></div>
+
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 15px 0;">
+
+        <div class="control-row">
+            <input type="date" id="input-date">
+            <input type="text" id="input-exercise" readonly value="未選擇">
+        </div>
+
+        <div class="control-row">
+            <span>重量 (kg)</span>
+            <div class="stepper">
+                <btn onclick="adj('input-weight', -2.5)">−</btn>
+                <input type="number" id="input-weight" value="0">
+                <btn onclick="adj('input-weight', 2.5)">+</btn>
+            </div>
+        </div>
+        <div class="control-row">
+            <span>次數 (Reps)</span>
+            <div class="stepper">
+                <btn onclick="adj('input-reps', -1)">−</btn>
+                <input type="number" id="input-reps" value="8">
+                <btn onclick="adj('input-reps', 1)">+</btn>
+            </div>
+        </div>
+        <div class="control-row">
+            <span>組數 (Set)</span>
+            <div class="stepper">
+                <btn onclick="adj('input-sets', -1)">−</btn>
+                <input type="number" id="input-sets" value="1">
+                <btn onclick="adj('input-sets', 1)">+</btn>
+            </div>
+        </div>
+
+        <div class="tags" id="note-tags">
+            <div class="tag" onclick="toggleTag(this, 'RPE8')">RPE 8</div>
+            <div class="tag" onclick="toggleTag(this, '力竭')">力竭</div>
+            <div class="tag" onclick="toggleTag(this, '姿勢不穩')">不穩</div>
+        </div>
+
+        <button class="main-btn" id="submit-btn" style="margin-top: 15px;" onclick="submitLog()">
+            記錄並開始休息 ⏱️
+        </button>
+    </div>
+
+    <div class="card">
+        <h3>今日已記錄</h3>
+        <ul class="log-list" id="daily-logs">
+            <li style="text-align:center; color:#999; padding:10px;">尚未有紀錄</li>
+        </ul>
+        <button class="copy-btn" onclick="copyLogs()">📋 一鍵複製今日紀錄</button>
+    </div>
+
+<script>
+    // 設定後端 API 網址 (請換成你的 Zeabur 網址)
+    const API_BASE_URL = "gym-logger-backend.zeabur.app"; 
+
+    // --- 計時器邏輯 ---
+    let timerInterval;
+    let seconds = 0;
+    
+    function updateDisplay() {
+        const m = Math.floor(seconds / 60).toString().padStart(2, '0');
+        const s = (seconds % 60).toString().padStart(2, '0');
+        document.getElementById('timer').innerText = `${m}:${s}`;
+    }
+
+    function startTimer() {
+        if(timerInterval) return;
+        timerInterval = setInterval(() => {
+            seconds++;
+            updateDisplay();
+        }, 1000);
+    }
+
+    function stopTimer() {
+        clearInterval(timerInterval);
+        timerInterval = null;
+    }
+
+    function resetTimer() {
+        stopTimer();
+        seconds = 0;
+        updateDisplay();
+    }
+
+    // --- 訓練邏輯 ---
+    window.onload = () => {
+        const now = new Date();
+        document.getElementById('input-date').value = now.toISOString().split('T')[0];
+    };
+
+    const menuConfig = {
+         "深蹲": [40, 45, 50, 55, 60, 65, 70, 75],
+        "RDL": [40, 45, 50, 55, 60, 65, 70, 75],
+        "硬舉": [60, 70, 80, 90, 100, 110, 120],
+        "六角槓硬舉": [40, 45, 50, 55, 60, 65, 70, 75],
+        "保加利亞分腿蹲": [8, 10, 12.5, 15, 17.5, 20, 22.5], 
+        "農夫走路": [16, 20, 24, 28, 32, 36, 40], 
+        "壺鈴擺盪": [12, 16, 20, 24, 28, 32],
+        "臥推": [40, 45, 50, 55, 60, 65, 70],
+        "槓鈴肩推": [20, 25, 30, 35, 40, 45, 50],
+        "單臂啞鈴肩推": [8, 10, 12.5, 15, 17.5, 20, 22.5], 
+        "三頭下壓": [15, 20, 25, 30, 35, 40, 45],
+        "引體向上": [0], 
+        "滑輪下拉": [25, 30, 35, 40, 45, 50, 55, 60],
+        "單臂啞鈴划船": [12.5, 15, 17.5, 20, 22.5, 25, 30], 
+        "器材水平划船": [20, 30, 40, 50, 60, 70],
+        "二頭彎舉": [5, 6, 7, 8, 9, 10, 15],
+        "其他": []
+    };
+
+    // Render UI
+    const exGrid = document.getElementById('ex-grid');
+    const wtGrid = document.getElementById('wt-grid');
+
+    Object.keys(menuConfig).forEach(ex => {
+        let btn = document.createElement('div');
+        btn.className = 'btn-opt';
+        btn.innerText = ex;
+        btn.onclick = () => selectEx(ex, btn);
+        exGrid.appendChild(btn);
+    });
+
+    function selectEx(ex, btn) {
+        document.querySelectorAll('#ex-grid .btn-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('input-exercise').value = ex;
+        
+        wtGrid.innerHTML = '';
+        (menuConfig[ex] || []).forEach(w => {
+            let wb = document.createElement('div');
+            wb.className = 'btn-opt';
+            wb.innerText = w;
+            wb.onclick = () => {
+                document.querySelectorAll('#wt-grid .btn-opt').forEach(b => b.classList.remove('active'));
+                wb.classList.add('active');
+                document.getElementById('input-weight').value = w;
+            };
+            wtGrid.appendChild(wb);
+        });
+    }
+
+    window.adj = (id, v) => {
+        let el = document.getElementById(id);
+        el.value = Math.max(0, parseFloat(el.value) + v);
+    }
+
+    let activeTags = [];
+    window.toggleTag = (el, val) => {
+        el.classList.toggle('active');
+        if(activeTags.includes(val)) activeTags = activeTags.filter(x => x!==val);
+        else activeTags.push(val);
+    }
+
+    // 本地暫存今日紀錄 (為了複製功能)
+    let todaysLogs = [];
+
+    async function submitLog() {
+        const btn = document.getElementById('submit-btn');
+        const ex = document.getElementById('input-exercise').value;
+        const wt = document.getElementById('input-weight').value;
+        const reps = document.getElementById('input-reps').value;
+        const sets = document.getElementById('input-sets').value;
+        const date = document.getElementById('input-date').value;
+        const note = activeTags.join(' ');
+
+        if(ex === '未選擇') return alert('請選擇動作');
+
+        btn.disabled = true; 
+        btn.innerText = '儲存中...';
+
+        try {
+            // 呼叫後端
+            await fetch(`${API_BASE_URL}/api/log`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    date, location: 'A', exercise: ex, weight: wt, reps, sets, note
+                })
+            });
+
+            // 更新 UI 與狀態
+            const logEntry = `${ex} ${wt}kg x ${reps} (${note})`;
+            todaysLogs.push(logEntry);
+            renderLogs();
+            
+            // 自動開始休息計時
+            resetTimer();
+            startTimer();
+
+            // 準備下一組
+            document.getElementById('input-sets').value = parseInt(sets) + 1;
+            activeTags = [];
+            document.querySelectorAll('.tag').forEach(t => t.classList.remove('active'));
+
+        } catch(e) {
+            alert('連線失敗：' + e);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = '記錄並開始休息 ⏱️';
+        }
+    }
+
+    function renderLogs() {
+        const list = document.getElementById('daily-logs');
+        if(todaysLogs.length === 0) return;
+        
+        // 清空預設文字
+        if(list.children[0].innerText === '尚未有紀錄') list.innerHTML = '';
+
+        const lastLog = todaysLogs[todaysLogs.length - 1];
+        const li = document.createElement('li');
+        li.className = 'log-item';
+        li.innerHTML = `<span>${lastLog}</span> <span style="color:green">✓</span>`;
+        list.appendChild(li);
+    }
+
+    function copyLogs() {
+        if(todaysLogs.length === 0) return alert('今天還沒紀錄喔');
+        
+        const date = document.getElementById('input-date').value;
+        let text = `📅 訓練紀錄 ${date}\n`;
+        todaysLogs.forEach(log => text += `• ${log}\n`);
+        
+        navigator.clipboard.writeText(text).then(() => {
+            alert('已複製到剪貼簿！');
+        }).catch(err => {
+            alert('複製失敗，請手動複製');
+        });
+    }
+</script>
+</body>
+</html>
